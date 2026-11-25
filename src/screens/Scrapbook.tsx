@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { scoreLine } from "../lib/quiz";
@@ -205,8 +206,18 @@ function MemorySheet({ m, onClose, onChanged }: { m: Memory; onClose: () => void
   const label = m.kind === "ritual" && m.category ? CATEGORY[m.category]?.label
     : m.kind === "letter" && m.letter_kind ? LETTER_KIND[m.letter_kind as LetterKind]?.label : KIND_LABEL[m.kind];
 
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-leaf/40 sm:items-center" role="dialog" aria-modal="true" aria-label={m.title} onClick={onClose}>
+  // Shown on top of the whole screen (outside the tilted scrapbook page), so it opens
+  // right where you are instead of somewhere down the page.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
+  }, [onClose]);
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-leaf/40 sm:items-center" role="dialog" aria-modal="true" aria-label={m.title} onClick={onClose}>
       <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-cream p-5 pb-10 sm:rounded-card" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -280,7 +291,7 @@ function MemorySheet({ m, onClose, onChanged }: { m: Memory; onClose: () => void
         <p className="mt-1 text-xs text-muted">Removing never deletes the original — you can put it back from "Removed memories".</p>
       </div>
     </div>
-  );
+  , document.body);
 }
 
 function SignedImage({ bucket, path, note }: { bucket: string; path: string; note?: string }) {
