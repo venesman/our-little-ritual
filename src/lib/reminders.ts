@@ -50,9 +50,36 @@ export async function turnOnReminders(): Promise<void> {
     p_endpoint: j.endpoint, p_p256dh: j.keys?.p256dh, p_auth: j.keys?.auth, p_user_agent: navigator.userAgent.slice(0, 300),
   });
   if (error) throw error;
+  rememberOff(false);
+}
+
+/**
+ * Run each time the app opens. If notifications are allowed on this phone, make sure the
+ * server still has this phone's sign-up: phones sometimes renew it, and the server drops
+ * one that stopped working. Without this, the phone would look "on" but nothing would arrive.
+ * Never asks for permission and never shows anything; it does nothing if notifications are off.
+ */
+const OFF_KEY = "olr-notifications-off";
+function turnedOffHere(): boolean { try { return localStorage.getItem(OFF_KEY) === "1"; } catch { return false; } }
+function rememberOff(off: boolean) { try { if (off) localStorage.setItem(OFF_KEY, "1"); else localStorage.removeItem(OFF_KEY); } catch { /* fine */ } }
+
+export async function keepReminderSignup(): Promise<void> {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    if (Notification.permission !== "granted" || turnedOffHere()) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
+    const sub = (await reg.pushManager.getSubscription())
+      ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC_KEY) }));
+    const j = sub.toJSON();
+    await supabase.rpc("save_push_subscription", {
+      p_endpoint: j.endpoint, p_p256dh: j.keys?.p256dh, p_auth: j.keys?.auth, p_user_agent: navigator.userAgent.slice(0, 300),
+    });
+  } catch { /* quiet: Settings → Notifications still works as before */ }
 }
 
 export async function turnOffReminders(): Promise<void> {
+  rememberOff(true); // so opening the app never quietly turns them back on
   const sub = await currentSubscription();
   if (!sub) return;
   await supabase.rpc("delete_push_subscription", { p_endpoint: sub.endpoint });

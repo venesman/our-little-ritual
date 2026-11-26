@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { keepReminderSignup } from "../lib/reminders";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ForYouProvider, getSeen, markSeen, useForYou } from "../hooks/useForYou";
 import { useAuth } from "../hooks/useAuth";
@@ -70,6 +71,9 @@ export function AppShell() {
 function Shell() {
   const online = useOnline();
   const dots = useDots();
+  // keep this phone's notification sign-up current (only if notifications are already allowed)
+  const signedIn = !!useAuth().session;
+  useEffect(() => { if (signedIn) void keepReminderSignup(); }, [signedIn]);
   return (
     <div className="min-h-[100dvh] md:flex">
       {/* desktop sidebar — a journal page with pink tabs */}
