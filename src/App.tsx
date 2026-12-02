@@ -1,5 +1,8 @@
 import { Language } from "./screens/Language";
 import { Keepsake } from "./screens/Keepsake";
+import { lazy, Suspense } from "react";
+// the map carries the Earth pictures, so it only loads when you open it
+const WhereWeAre = lazy(() => import("./screens/WhereWeAre").then((m) => ({ default: m.WhereWeAre })));
 import { CreationScreen } from "./screens/Creative";
 import { ShareTarget } from "./screens/ShareTarget";
 import { KnowMeScreen } from "./screens/KnowMe";
@@ -58,6 +61,7 @@ export default function App() {
             <Route path="us/moment/:id" element={<MomentEditor />} />
             <Route path="us/export" element={<ExportStory />} />
             <Route path="us/keepsake" element={<Keepsake />} />
+            <Route path="us/map" element={<Suspense fallback={<p className="p-6 text-sm text-muted">Finding you both…</p>}><WhereWeAre /></Suspense>} />
             <Route path="play/language" element={<Language />} />
             <Route path="us/keepsake/:year" element={<Keepsake />} />
             <Route path="story" element={<Navigate to="/us?tab=story" replace />} />

@@ -121,7 +121,10 @@ export function Home() {
       </section>
 
       {/* your two clocks, on a boarding pass */}
-      <BoardingPass now={now} from={{ name: myName, tz: myTz, city: myCity }} to={{ name: partnerName, tz: partnerTz, city: partner.profile?.current_city ?? null }} />
+      <Link to="/us/map" className="block" aria-label="See where you both are on the map">
+        <BoardingPass now={now} from={{ name: myName, tz: myTz, city: myCity }} to={{ name: partnerName, tz: partnerTz, city: partner.profile?.current_city ?? null }} />
+      </Link>
+      <Link to="/us/map" className="-mt-2 ml-auto flex w-fit items-center gap-1 text-sm font-semibold text-cornflower-deep">see us on the map <ArrowRight size={14} aria-hidden="true" /></Link>
 
       <WelcomeBack userId={session!.user.id} ritualId={ritual?.weeklyId} />
 

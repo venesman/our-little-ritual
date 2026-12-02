@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import { scoreLine } from "../lib/quiz";
 import { quizByCode } from "../lib/personality";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Camera, FileDown, ImagePlus, MapPin, Mic, Pencil, Plus, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, Camera, FileDown, ImagePlus, MapPin, Mic, Pencil, Plus, RotateCcw, Sparkles, Trash2, X, Globe2 } from "lucide-react";
 import { usePeople } from "../hooks/usePeople";
 import { useSpace } from "../hooks/useSpace";
 import {
@@ -92,8 +92,11 @@ export function Scrapbook() {
         <Link to="/us/export" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-leaf/15 bg-paper/60 px-4 text-sm font-semibold text-leaf">
           <FileDown size={16} aria-hidden="true" /> Export our story
         </Link>
-        <Link to="/us/keepsake" className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-peach px-4 text-sm font-bold text-leaf shadow-print">
+        <Link to="/us/keepsake" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-peach px-4 text-sm font-bold text-leaf shadow-print">
           <Sparkles size={16} aria-hidden="true" /> Our year together
+        </Link>
+        <Link to="/us/map" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#0b1020] px-4 text-sm font-bold text-white shadow-print">
+          <Globe2 size={16} aria-hidden="true" /> Where we are
         </Link>
       </div>
       <ErrorNote>{error}</ErrorNote>
