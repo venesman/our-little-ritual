@@ -102,8 +102,14 @@ function WhimCard({ w, myId, pName, onChange }: { w: Whim; myId: string | null |
   const url = useSigned(w.photo_path);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
+  // A note you've typed is kept on this phone until it's sent, so it's never lost
+  // (not by putting the whim away, closing the app or losing signal).
+  const draftKey = `olr-whim-note-${w.id}`;
+  const [note, setNoteState] = useState(() => { try { return localStorage.getItem(draftKey) ?? ""; } catch { return ""; } });
+  const [noteOpen, setNoteOpen] = useState(() => note !== "");
+  const setNote = (v: string) => { setNoteState(v); try { if (v) localStorage.setItem(draftKey, v); else localStorage.removeItem(draftKey); } catch { /* fine */ } };
+  const sentNote = () => setNote("");
+  const [confirmAway, setConfirmAway] = useState(false);
   const [pickDay, setPickDay] = useState(false);
   const mine = w.created_by === myId;
   const price = formatPrice(w.price, w.currency);
@@ -156,7 +162,7 @@ function WhimCard({ w, myId, pName, onChange }: { w: Whim; myId: string | null |
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={w.kind === "shared_wish" ? "Move it along" : "Your answer"}>
             {choices.map((s) => (
               <button key={s} type="button" disabled={!!busy} aria-pressed={w.status === s && !giverSurprise}
-                onClick={() => void act(s, () => setWhimStatus(w.id, s, noteOpen ? note : null))}
+                onClick={() => void act(s, async () => { await setWhimStatus(w.id, s, noteOpen ? note : null); sentNote(); })}
                 className={`min-h-[36px] rounded-full border-2 px-3 text-xs font-semibold ${w.status === s && !giverSurprise ? "border-leaf/20 bg-mustard text-leaf" : "border-leaf/40 bg-paper text-leaf"}`}>
                 {giverSurprise && s === "bought" ? "Bought it (still secret)" : STATUS_LABEL[s]}
               </button>
@@ -175,7 +181,7 @@ function WhimCard({ w, myId, pName, onChange }: { w: Whim; myId: string | null |
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which special day">
                   {OCCASIONS.map((o) => (
                     <button key={o} type="button" disabled={!!busy} aria-pressed={w.occasion === o}
-                      onClick={() => void act(`day-${o}`, async () => { await saveWhimFor(w.id, o as Occasion, noteOpen ? note : null); setPickDay(false); })}
+                      onClick={() => void act(`day-${o}`, async () => { await saveWhimFor(w.id, o as Occasion, noteOpen ? note : null); sentNote(); setPickDay(false); })}
                       className={`min-h-[36px] rounded-full border-2 px-3 text-xs font-semibold ${w.occasion === o ? "border-leaf bg-lime text-leaf" : "border-leaf/40 bg-paper text-leaf"}`}>
                       {OCCASION_LABEL[o as Occasion]}
                     </button>
@@ -201,10 +207,23 @@ function WhimCard({ w, myId, pName, onChange }: { w: Whim; myId: string | null |
       {done && !w.archived && <SaveToScrapbook kind="whim" refId={w.id} prompt />}
       {error && <p className="text-xs text-tomato-deep">{error}</p>}
 
+      {confirmAway && (
+        <div className="space-y-2 rounded-2xl bg-peach/70 p-3 text-sm text-leaf" role="alert">
+          <p><strong>Your note isn't sent yet.</strong> Tap an answer above to send it with your note.</p>
+          <div className="flex flex-wrap gap-3 text-xs font-semibold">
+            <button type="button" onClick={() => setConfirmAway(false)} className="underline underline-offset-4">Keep it here</button>
+            <button type="button" onClick={() => { setConfirmAway(false); void act("archive", () => archiveWhim(w.id, true)); }} className="text-muted underline underline-offset-4">
+              Put away anyway (your note stays saved on this phone)
+            </button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-3 text-xs font-semibold text-muted">
         {editable && <Link to={`/mailbox/whims/${w.id}/edit`} className="inline-flex items-center gap-1 underline underline-offset-4"><Pencil size={12} aria-hidden="true" />Edit</Link>}
         {!(mine && (w.status === "in_the_works" || w.status === "set_aside")) && (
-          <button type="button" disabled={!!busy} onClick={() => void act("archive", () => archiveWhim(w.id, !w.archived))} className="inline-flex items-center gap-1 underline underline-offset-4">
+          <button type="button" disabled={!!busy}
+            onClick={() => { if (!w.archived && note.trim() && canChoose) { setConfirmAway(true); return; } void act("archive", () => archiveWhim(w.id, !w.archived)); }}
+            className="inline-flex items-center gap-1 underline underline-offset-4">
             {w.archived ? <><Undo2 size={12} aria-hidden="true" />Bring back</> : <><Archive size={12} aria-hidden="true" />Put away</>}
           </button>
         )}
