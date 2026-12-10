@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { keepReminderSignup } from "../lib/reminders";
+import { syncMyPlace } from "../lib/travel";
+import { useSpace } from "../hooks/useSpace";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ForYouProvider, getSeen, markSeen, useForYou } from "../hooks/useForYou";
 import { useAuth } from "../hooks/useAuth";
@@ -64,6 +66,29 @@ function useDots(): Record<string, boolean> {
 
 const Dot = () => <span className="absolute -right-1.5 -top-1.5 h-3 w-3 rounded-full border-2 border-white bg-tangerine" aria-hidden="true" />;
 
+/** If "update my city when I travel" is on for this phone, keep your city current when the app opens. */
+function useTravelSync(uid: string | undefined): string | null {
+  const { space, refresh } = useSpace();
+  const [note, setNote] = useState<string | null>(null);
+  const me = space?.members.find((m) => m.user_id === uid);
+  useEffect(() => {
+    if (!me) return;
+    const run = () => {
+      if (document.visibilityState !== "visible") return;
+      void syncMyPlace(me).then((moved) => {
+        if (!moved) return;
+        void refresh();
+        setNote(`${moved.city}, ${moved.country}`);
+        window.setTimeout(() => setNote(null), 4500);
+      });
+    };
+    run();
+    document.addEventListener("visibilitychange", run);
+    return () => document.removeEventListener("visibilitychange", run);
+  }, [me?.user_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return note;
+}
+
 export function AppShell() {
   return <ForYouProvider><Shell /></ForYouProvider>;
 }
@@ -72,10 +97,17 @@ function Shell() {
   const online = useOnline();
   const dots = useDots();
   // keep this phone's notification sign-up current (only if notifications are already allowed)
-  const signedIn = !!useAuth().session;
+  const { session: sess } = useAuth();
+  const signedIn = !!sess;
   useEffect(() => { if (signedIn) void keepReminderSignup(); }, [signedIn]);
+  const travelNote = useTravelSync(sess?.user.id);
   return (
     <div className="min-h-[100dvh] md:flex">
+      {travelNote && (
+        <div role="status" className="fixed inset-x-0 top-3 z-50 mx-auto w-fit max-w-[92%] rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-cream shadow-print">
+          📍 You're in {travelNote} now — your map is updated
+        </div>
+      )}
       {/* desktop sidebar — a journal page with pink tabs */}
       <aside className="sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col justify-between bg-paper/80 px-5 py-8 shadow-card md:flex">
         <div className="space-y-10">

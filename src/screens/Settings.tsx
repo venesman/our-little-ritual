@@ -9,6 +9,7 @@ import { friendlyError } from "../lib/errors";
 import { detectTimezone, isValidTimezone, listTimezones } from "../lib/time";
 import { Button, Card, ErrorNote, Field, inputCls } from "../components/ui";
 import { InvitePanel } from "./pair/InvitePanel";
+import { TravelToggle } from "../components/TravelToggle";
 import { RemindersCard } from "../components/RemindersCard";
 
 export function Settings() {
@@ -99,6 +100,7 @@ export function Settings() {
       </Card>
 
       {space?.relationship.status === "active" && <RemindersCard userId={userId} partnerName={partner?.profile?.display_name || "your partner"} />}
+      <TravelToggle partnerName={partner?.profile?.display_name || "your partner"} />
 
       {space && <JustUsMondaysCard on={space.relationship.include_just_us_weekly} onChange={async (v) => {
         setError(null);

@@ -11,6 +11,7 @@ import { drawFlat, drawGlobe, flatPoint, FLAT_BOTTOM, FLAT_TOP, globePoint, load
 import { getMapNotes, setMapNote, type MapNote } from "../lib/mapNote";
 import { Button, PageTitle, inputCls } from "../components/ui";
 import { friendlyError } from "../lib/errors";
+import { TravelToggle } from "../components/TravelToggle";
 
 type View = "map" | "globe";
 interface Person { id: string; name: string; tz: string; city: string; at: LatLon; colour: string; glow: string; note: string }
@@ -111,10 +112,12 @@ export function WhereWeAre() {
         </div>
       )}
 
+      <TravelToggle partnerName={b?.name || "your partner"} />
+
       <BubbleEditor note={notes === undefined ? undefined : notes === null ? null : notes[me.user_id]?.map_note ?? ""} onSaved={loadNotes} partnerName={b?.name || "your partner"} />
 
       <p className="text-xs text-muted">
-        Your dots show the city in your profile (or your time zone), never your exact location. Day and night are as they are right now.
+        Your dots show the city in your profile (or your time zone), never your exact location — even with "use my phone's location" on, only the nearest city is saved. Day and night are as they are right now.
         Earth images: NASA.
       </p>
     </div>
