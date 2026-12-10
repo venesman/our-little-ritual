@@ -4,13 +4,10 @@ import { supabase } from "../lib/supabase";
 import { scoreLine } from "../lib/quiz";
 import { quizByCode } from "../lib/personality";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Camera, FileDown, ImagePlus, MapPin, Mic, Pencil, Plus, RotateCcw, Sparkles, Trash2, X, Globe2 } from "lucide-react";
+import { ArrowLeft, Camera, FileDown, ImagePlus, MapPin, Mic, Pencil, Plus, RotateCcw, Sparkles, Trash2, X, Globe2, Link2, ExternalLink } from "lucide-react";
 import { usePeople } from "../hooks/usePeople";
 import { useSpace } from "../hooks/useSpace";
-import {
-  addMomentPhoto, deleteMoment, getFeed, hasVoice, imagesOf, KIND_LABEL, listRemoved, matchesType, monthKey, removeMomentPhoto,
-  saveMoment, setEntry, signedUrl, TYPE_FILTERS, BUCKET, type Memory, type TypeFilter,
-} from "../lib/scrapbook";
+import { addMomentPhoto, deleteMoment, getFeed, hasVoice, imagesOf, KIND_LABEL, listRemoved, matchesType, monthKey, removeMomentPhoto, saveMoment, setEntry, signedUrl, TYPE_FILTERS, BUCKET, type Memory, type TypeFilter, getMomentLinks, setMomentLink, safeHref, type MomentLink } from "../lib/scrapbook";
 import { CATEGORY, type Category } from "../lib/rituals";
 import { KIND as LETTER_KIND, type LetterKind } from "../lib/mailbox";
 import { friendlyError } from "../lib/errors";
@@ -176,6 +173,7 @@ function Polaroid({ m, tilt, tape, onOpen }: { m: Memory; tilt: number; tape: st
   const url = useSigned(first?.bucket, first?.path);
   const author = useAuthorLabel();
   const { myId, me, partner } = usePeople();
+  const links = useMomentLinks();
   const words = m.kind === "quiz" ? scoreLine(m.scores, myId, me?.display_name || "You", partner?.display_name || "Partner")
     : m.kind === "personality" ? personalityLine(m, myId, me?.display_name || "You", partner?.display_name || "Partner")
     : m.parts?.find((p) => p.body?.trim())?.body ?? m.caption;
@@ -189,11 +187,33 @@ function Polaroid({ m, tilt, tape, onOpen }: { m: Memory; tilt: number; tape: st
         {hasVoice(m) && <span className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-paper/90 text-raspberry-deep"><Mic size={13} aria-label="Has a voice note" /></span>}
         {imagesOf(m).length > 1 && <span className="absolute bottom-1.5 right-1.5 rounded-full bg-paper/90 px-2 text-[11px] font-bold text-leaf">+{imagesOf(m).length - 1}</span>}
         {m.kind === "moment" && <TripStamp place={m.place} date={m.starts_on} />}
+        {m.kind === "moment" && links?.[m.ref_id] && <span className="absolute left-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-paper/90 text-cornflower-deep"><Link2 size={14} aria-label="Has a link" /></span>}
       </div>
       <p className="mt-1.5 truncate text-center font-hand text-xl font-bold leading-tight">{m.kind === "personality" ? quizByCode(m.quiz_code ?? "")?.title ?? m.title : m.title || KIND_LABEL[m.kind]}</p>
       <p className="truncate text-center text-[10px] font-bold uppercase tracking-[0.08em] text-muted">{memoryDate(m)} · {author(m.authors)}</p>
     </button>
   );
+}
+
+function MomentLinkButton({ id }: { id: string }) {
+  const links = useMomentLinks();
+  const l = links?.[id];
+  const href = l ? safeHref(l.url) : null;
+  if (!l || !href) return null;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer"
+      className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#4F7FC1] px-5 text-base font-bold text-white shadow-print">
+      {l.label || "Open the link"} <ExternalLink size={16} aria-hidden="true" />
+    </a>
+  );
+}
+
+/** Links on memories, loaded once and shared by the cards and the pop-up. */
+let linksCache: Promise<Record<string, MomentLink> | null> | null = null;
+function useMomentLinks(): Record<string, MomentLink> | null {
+  const [links, setLinks] = useState<Record<string, MomentLink> | null>(null);
+  useEffect(() => { if (!linksCache) linksCache = getMomentLinks(); void linksCache.then(setLinks); }, []);
+  return links;
 }
 
 /* ========================================================= one memory */
@@ -235,6 +255,7 @@ function MemorySheet({ m, onClose, onChanged }: { m: Memory; onClose: () => void
 
         <div className="mt-4 space-y-3">
           {m.kind === "moment" && m.caption && <p className="whitespace-pre-wrap">{m.caption}</p>}
+          {m.kind === "moment" && <MomentLinkButton id={m.ref_id} />}
           {m.kind === "personality" && (
             <div className="rounded-2xl bg-paper p-4 text-center shadow-card">
               <p className="font-display text-lg">{quizByCode(m.quiz_code ?? "")?.title}</p>
@@ -339,6 +360,17 @@ export function MomentEditor() {
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [caption, setCaption] = useState("");
+  const [link, setLink] = useState("");
+  const [linkLabel, setLinkLabel] = useState("");
+  const [linksOn, setLinksOn] = useState(false);
+  const [origLink, setOrigLink] = useState({ url: "", label: "" });
+  useEffect(() => {
+    void getMomentLinks().then((all) => {
+      setLinksOn(all !== null);
+      const l = id && all ? all[id] : undefined;
+      if (l) { setLink(l.url); setLinkLabel(l.label ?? ""); setOrigLink({ url: l.url, label: l.label ?? "" }); }
+    });
+  }, [id]);
   const [photos, setPhotos] = useState<{ id: string; path: string; taken_at: string | null }[]>([]);
   const [pending, setPending] = useState<File[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
@@ -371,6 +403,10 @@ export function MomentEditor() {
     setBusy("save");
     try {
       const mid = await saveMoment({ id, title, place, starts_on: startsOn, ends_on: endsOn || null, caption });
+      if (linksOn && (link.trim() !== origLink.url || linkLabel.trim() !== origLink.label)) {
+        await setMomentLink(mid, link.trim(), linkLabel.trim());
+        linksCache = null;
+      }
       const files = pending.slice(0, Math.max(0, room));
       for (let i = 0; i < files.length; i++) {
         setProgress(`Adding photo ${i + 1} of ${files.length}…`);
@@ -396,6 +432,18 @@ export function MomentEditor() {
           <Field label="To (optional)" htmlFor="mo-to"><input id="mo-to" type="date" min={startsOn || undefined} max={today} className={inputCls} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} /></Field>
         </div>
         <Field label="Caption" htmlFor="mo-cap"><textarea id="mo-cap" rows={3} maxLength={1000} className={inputCls} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="What you did, who you met, what you'll remember" /></Field>
+        {linksOn && (
+          <>
+            <Field label="Link (optional)" htmlFor="mo-link" hint="A website, video or playlist. Only the two of you see it here.">
+              <input id="mo-link" type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" className={inputCls} maxLength={500} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" />
+            </Field>
+            {link.trim() && (
+              <Field label="Button text (optional)" htmlFor="mo-link-label">
+                <input id="mo-link-label" className={inputCls} maxLength={60} value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="Open your birthday website 🎂" />
+              </Field>
+            )}
+          </>
+        )}
       </Card>
 
       <Card className="space-y-3">

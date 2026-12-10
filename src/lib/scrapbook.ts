@@ -132,3 +132,18 @@ export async function activitySummary(from: string, to: string): Promise<MonthSu
   if (!v2.error) return (v2.data ?? []) as MonthSummary[];
   return check(await supabase.rpc("export_activity_summary", { p_from: from, p_to: to })) as MonthSummary[];
 }
+
+/** Links on memories (e.g. a birthday website). null if the memory-link update (0037) hasn't been run yet. */
+export interface MomentLink { url: string; label: string | null }
+export async function getMomentLinks(): Promise<Record<string, MomentLink> | null> {
+  const { data, error } = await supabase.from("moments").select("id, link_url, link_label").not("link_url", "is", null);
+  if (error) return null;
+  return Object.fromEntries(((data ?? []) as { id: string; link_url: string; link_label: string | null }[]).map((r) => [r.id, { url: r.link_url, label: r.link_label }]));
+}
+export async function setMomentLink(id: string, url: string, label: string) {
+  check(await supabase.rpc("set_moment_link", { p_id: id, p_url: url, p_label: label }));
+}
+/** Only ever open links as plain web addresses. */
+export function safeHref(url: string): string | null {
+  try { const u = new URL(url); return u.protocol === "https:" || u.protocol === "http:" ? u.href : null; } catch { return null; }
+}
